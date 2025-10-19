@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <title>Dashboard - Node PHPMyAdmin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+  <div class="container mt-4">
+    <h2 class="text-center mb-4">Welcome to Node PHPMyAdmin</h2>
+
+    <div class="row">
+      <!-- Databases -->
+      <div class="col-md-6">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Databases</h5>
+            <button class="btn btn-sm btn-primary" onclick="createDatabase()">+ Create</button>
+          </div>
+          <ul class="list-group list-group-flush" id="databasesList"></ul>
+        </div>
+      </div>
+
+      <!-- Users -->
+      <div class="col-md-6">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Users</h5>
+            <button class="btn btn-sm btn-primary" onclick="createUser()">+ Create</button>
+          </div>
+          <ul class="list-group list-group-flush" id="usersList"></ul>
+        </div>
+      </div>
+
+      <div class="col-md-12">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0" id="selectedDbName">Tables</h5>
+            <button class="btn btn-sm btn-primary" onclick="createTable()">+ Create</button>
+          </div>
+          <ul class="list-group list-group-flush" id="tablesList"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentDb = null; 
+
+    async function loadData() {
+      const dbs = await fetch('/api/databases').then(r => r.json());
+      const users = await fetch('/api/users').then(r => r.json());
+
+      const dbList = document.getElementById('databasesList');
+      dbList.innerHTML = dbs.map(db => `
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      ${db}
+      <button class="btn btn-sm btn-outline-secondary" onclick="loadTables('${db}')">Open</button>
+    </li>
+  `).join('');
+
+      const userList = document.getElementById('usersList');
+      userList.innerHTML = users.map(u => `<li class="list-group-item">${u.User}@${u.Host}</li>`).join('');
+    }
+
+    async function loadTables(dbName) {
+      currentDb = dbName;
+      document.getElementById('selectedDbName').textContent = `Tables in ${dbName}`;
+      const res = await fetch(`/api/tables?db=${dbName}`);
+      const tables = await res.json();
+
+      const tablesList = document.getElementById('tablesList');
+      tablesList.innerHTML = tables.map(t => `<li class="list-group-item">${t}</li>`).join('');
+    }
+
+    async function createTable() {
+      if (!currentDb) return alert('Select a database first.');
+
+      const tableName = prompt('Enter new table name:');
+      const columns = prompt('Enter columns (e.g. id INT PRIMARY KEY, name VARCHAR(255)):');
+      if (!tableName || !columns) return;
+
+      const res = await fetch('/api/tables', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dbName: currentDb, tableName, columns })
+      });
+      const data = await res.json();
+      alert(data.message);
+      loadTables(currentDb);
+    }
+
+    loadData();
+  </script>
+
+</body>
+
+</html>
